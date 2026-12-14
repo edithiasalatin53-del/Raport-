@@ -1492,25 +1492,23 @@ function prepareRaportData(siswa, semester, tp, nilaiData, mapelData, absenData,
     keputusanText: keputusanText, raportNilai: [], raportEkskul: [],
     raportPresensi: [['Sakit', sakit + ' hari'],['Izin', izin + ' hari'],['Tanpa Keterangan', alpa + ' hari']]
   };
-  const tpMapByMapel = {};
-  tpData.forEach(tp_item => { if (!tpMapByMapel[tp_item.id_mapel]) tpMapByMapel[tp_item.id_mapel] = []; tpMapByMapel[tp_item.id_mapel].push(tp_item.deskripsi_tp); });
-  // PERBAIKAN: regex disatukan dalam satu baris, aman dari copy-paste
   function processTps(idMapel) {
-    const tps = tpMapByMapel[idMapel] || [];
-    if (tps.length > 0) {
-      const cleanTps = tps.map(t => {
-        let c = String(t||'').trim();
-        if(c.startsWith("'")) c = c.substring(1).trim();
-        c = c.replace(new RegExp('[\\r\\n]+', 'g'), ' ');
-        c = c.replace(/^peserta didik dapat\s*/i, '').trim();
-        return c;
-      });
-      let s = cleanTps.join(", ");
-      if (s.length > 0) s = s.charAt(0).toLowerCase() + s.slice(1);
-      return s;
-    }
-    return "";
+  var tps = tpMapByMapel[idMapel] || [];
+  if (tps.length > 0) {
+    var cleanTps = tps.map(function(t) {
+      var c = String(t || '').trim();
+      if (c.charAt(0) === "'") c = c.substring(1).trim();
+      var re = new RegExp('[\\r\\n]+', 'g');
+      c = c.replace(re, ' ');
+      c = c.replace(/^peserta didik dapat\s*/i, '').trim();
+      return c;
+    });
+    var s = cleanTps.join(", ");
+    if (s.length > 0) s = s.charAt(0).toLowerCase() + s.slice(1);
+    return s;
   }
+  return "";
+}
   function processDesc(idMapel, tpString) {
     const desc = descData.find(d => String(d.id_siswa) === String(siswa.id_siswa) && String(d.id_mapel) === String(idMapel) && String(d.semester) === String(semester) && String(d.tahun_pelajaran) === String(tp));
     if (desc && desc.status_tp === 'Tercapai') return "Baik dalam memahami materi " + tpString;
