@@ -338,7 +338,7 @@ body { background-color: #f4f6f9; font-family: 'Segoe UI', sans-serif; }
 <script>
 // ========== KONFIGURASI ==========
 // PENTING: Ganti URL di bawah ini dengan URL Web App deployment Anda yang terbaru
-const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbx94jvEOzCwyODsrk43_V-5Wq6CwKLodE6cf1leqdaJYUnxWpIyGwm12q0olNtRH4tW/exec";
+const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbxPKF5emb0pjWKGJX_X0c5OLt49EpVhx4NqceduhnE6QDxHv5usgVnSclhfHLNF2WZN/exec";
 // ========== CACHE & STATE ==========
 let mapelCache = [], siswaCache = [], kelasCache = [], tpCache = [], absenCache = [], userCache = [];
 let settingsCache = {}, raportCache = [], nilaiCache = [], descCache = [];
@@ -662,7 +662,7 @@ function editTP2(id) {
   if (!tp) return;
   document.getElementById('tp2_id').value = tp.id_tp;
   document.getElementById('tp2_nama').value = tp.nama_tp;
-  document.getElementById('tp2_aktif').value = tp.aktif;
+  document.getElementById('tp2_aktif').value = String(tp.aktif).toUpperCase() === 'TRUE' ? 'TRUE' : 'FALSE';
   new bootstrap.Modal(document.getElementById('modalTahunPelajaran')).show();
 }
 async function activateTP(id) {
@@ -703,7 +703,7 @@ document.getElementById('formTahunPelajaran').addEventListener('submit', async (
 });
 // ========== USER ==========
 function resetFormUser() { resetForm('formUser', 'id'); document.getElementById('u_password').required = true; }
-function editUser(id) { const u = userCache.find(x=>x.id===id); if(!u)return; document.getElementById('id').value=u.id; document.getElementById('u_nama').value=u.nama; document.getElementById('u_username').value=u.username; document.getElementById('u_password').value=''; document.getElementById('u_password').required=false; document.getElementById('u_role').value=u.role; document.getElementById('u_aktif').value=String(u.aktif); new bootstrap.Modal(document.getElementById('modalUser')).show(); }
+function editUser(id) { const u = userCache.find(x=>x.id===id); if(!u)return; document.getElementById('id').value=u.id; document.getElementById('u_nama').value=u.nama; document.getElementById('u_username').value=u.username; document.getElementById('u_password').value=''; document.getElementById('u_password').required=false; document.getElementById('u_role').value=u.role; document.getElementById('u_aktif').value=String(u.aktif).toUpperCase()==='TRUE'?'TRUE':'FALSE'; new bootstrap.Modal(document.getElementById('modalUser')).show(); }
 document.getElementById('formUser').addEventListener('submit', e => submitForm(e, 'saveUser'));
 async function loadUser() { if(mapelCache.length === 0) mapelCache = await callGAS('getMapelData'); loadCRUD('tableUser', 'getUserData', [{data:'id'},{data:'nama'},{data:'username'},{data:'role'},{data:'aktif', render: d=>(d===true||String(d).toUpperCase()==="TRUE")?'<span class="badge bg-success">Aktif</span>':'<span class="badge bg-secondary">Nonaktif</span>'},{data:null, render:(d,t,r)=>{ let btn = '<button class="btn btn-sm btn-warning me-1" onclick="editUser(\'' + r.id + '\')"><i class="fas fa-edit"></i></button><button class="btn btn-sm btn-danger me-1" onclick="deleteItem(\'deleteUser\',\'' + r.id + '\',\'' + escJs(r.nama) + '\')"><i class="fas fa-trash"></i></button>'; if(r.role === 'Guru') btn += '<button class="btn btn-sm btn-info" onclick="aturAmpuan(\'' + r.id + '\',\'' + escJs(r.nama) + '\')"><i class="fas fa-book me-1"></i>Ampuan</button>'; return btn; }}]); }
 let guruMapelCache = [];
@@ -1481,7 +1481,6 @@ function prepareRaportData(siswa, semester, tp, nilaiData, mapelData, absenData,
   if (kelasNum >= 6) { statusKelulusan = "Lulus"; kelasTujuan = "Pendidikan Lanjutan"; }
   else if (rataRataAkhir >= 60) { statusKelulusan = "Naik Kelas"; kelasTujuan = (kelasNum + 1) + siswa.kelas.replace(/[0-9]/g, ''); }
   else { statusKelulusan = "Tinggal Kelas"; kelasTujuan = siswa.kelas; }
-  // PERBAIKAN: gunakan string biasa + escape \n (bukan template literal multi-line)
   const keputusanText = 'Berdasarkan Hasil Capaian Pembelajaran.\nAnanda: ' + siswa.nama + '\n' + statusKelulusan + ' : ' + kelasTujuan;
   const dataForPdf = {
     namaSiswa: siswa.nama, nisnSiswa: siswa.nisn + ' / ' + siswa.nis,
@@ -1492,23 +1491,28 @@ function prepareRaportData(siswa, semester, tp, nilaiData, mapelData, absenData,
     keputusanText: keputusanText, raportNilai: [], raportEkskul: [],
     raportPresensi: [['Sakit', sakit + ' hari'],['Izin', izin + ' hari'],['Tanpa Keterangan', alpa + ' hari']]
   };
+  const tpMapByMapel = {};
+  tpData.forEach(function(t) {
+    if (!tpMapByMapel[t.id_mapel]) tpMapByMapel[t.id_mapel] = [];
+    tpMapByMapel[t.id_mapel].push(t.deskripsi_tp);
+  });
   function processTps(idMapel) {
-  var tps = tpMapByMapel[idMapel] || [];
-  if (tps.length > 0) {
-    var cleanTps = tps.map(function(t) {
-      var c = String(t || '').trim();
-      if (c.charAt(0) === "'") c = c.substring(1).trim();
-      var re = new RegExp('[\\r\\n]+', 'g');
-      c = c.replace(re, ' ');
-      c = c.replace(/^peserta didik dapat\s*/i, '').trim();
-      return c;
-    });
-    var s = cleanTps.join(", ");
-    if (s.length > 0) s = s.charAt(0).toLowerCase() + s.slice(1);
-    return s;
+    var tps = tpMapByMapel[idMapel] || [];
+    if (tps.length > 0) {
+      var cleanTps = tps.map(function(t) {
+        var c = String(t || '').trim();
+        if (c.charAt(0) === "'") c = c.substring(1).trim();
+        var re = new RegExp('[\\r\\n]+', 'g');
+        c = c.replace(re, ' ');
+        c = c.replace(/^peserta didik dapat\s*/i, '').trim();
+        return c;
+      });
+      var s = cleanTps.join(", ");
+      if (s.length > 0) s = s.charAt(0).toLowerCase() + s.slice(1);
+      return s;
+    }
+    return "";
   }
-  return "";
-}
   function processDesc(idMapel, tpString) {
     const desc = descData.find(d => String(d.id_siswa) === String(siswa.id_siswa) && String(d.id_mapel) === String(idMapel) && String(d.semester) === String(semester) && String(d.tahun_pelajaran) === String(tp));
     if (desc && desc.status_tp === 'Tercapai') return "Baik dalam memahami materi " + tpString;
@@ -1724,7 +1728,7 @@ async function loadLegerTable() {
     let headerHtml = '<tr>';
     headerHtml += '<th rowspan="2" style="vertical-align:middle; background:#e7f1ff;">No</th>';
     headerHtml += '<th rowspan="2" style="vertical-align:middle; background:#e7f1ff;">Nama Siswa</th>';
-    headerHtml += '<th rowspan="2" style="vertical-align:middle; background:#fff3cd; color:#000; font-weight:bold;">🏆<br>Rank</th>';
+    headerHtml += '<th rowspan="2" style="vertical-align:middle; background:#fff3cd; color:#000; font-weight:bold;">Rank</th>';
     headerHtml += '<th colspan="' + mapelUntukLeger.length + '" style="background:#d4edda;">Nilai per Mata Pelajaran</th>';
     headerHtml += '<th rowspan="2" style="vertical-align:middle; background:#d4edda;">Rata-rata</th></tr>';
     headerHtml += '<tr>';
@@ -1737,9 +1741,9 @@ async function loadLegerTable() {
       const peringkat = peringkatMap.get(s.id_siswa);
       let peringkatClass = 'peringkat-col';
       let peringkatDisplay = peringkat;
-      if (peringkat === 1) { peringkatClass += ' peringkat-1'; peringkatDisplay = '🥇 1'; }
-      else if (peringkat === 2) { peringkatClass += ' peringkat-2'; peringkatDisplay = '🥈 2'; }
-      else if (peringkat === 3) { peringkatClass += ' peringkat-3'; peringkatDisplay = '🥉 3'; }
+      if (peringkat === 1) { peringkatClass += ' peringkat-1'; peringkatDisplay = '1'; }
+      else if (peringkat === 2) { peringkatClass += ' peringkat-2'; peringkatDisplay = '2'; }
+      else if (peringkat === 3) { peringkatClass += ' peringkat-3'; peringkatDisplay = '3'; }
       bodyHtml += '<tr><td class="text-center">' + (idx+1) + '</td><td class="nama-col">' + s.nama + '</td><td class="' + peringkatClass + '">' + peringkatDisplay + '</td>';
       mapelUntukLeger.forEach(m => { const nilai = item.nilaiPerMapel[m.id_mapel]; bodyHtml += '<td>' + (nilai !== null ? nilai : '-') + '</td>'; });
       const rataDisplay = item.rataAkhir !== null ? item.rataAkhir : '-';
@@ -1778,7 +1782,7 @@ async function cetakLegerPDF() {
     rows.forEach(row => {
       const cells = row.querySelectorAll('td');
       const rowData = [];
-      cells.forEach((cell) => { let text = cell.textContent.trim(); text = text.replace(/[🥇🥈🥉]/g, '').trim(); rowData.push(text); });
+      cells.forEach((cell) => { let text = cell.textContent.trim(); rowData.push(text); });
       bodyData.push(rowData);
     });
     doc.autoTable({
