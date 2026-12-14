@@ -1501,7 +1501,7 @@ function prepareRaportData(siswa, semester, tp, nilaiData, mapelData, absenData,
       const cleanTps = tps.map(t => {
         let c = String(t||'').trim();
         if(c.startsWith("'")) c = c.substring(1).trim();
-        c = c.replace(/[\r\n]+/g, ' ');
+        c = c.replace(new RegExp('[\\r\\n]+', 'g'), ' ');
         c = c.replace(/^peserta didik dapat\s*/i, '').trim();
         return c;
       });
